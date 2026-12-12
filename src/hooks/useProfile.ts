@@ -16,9 +16,6 @@ export interface Profile {
     broadcasterId: string;
     login: string;
   };
-  youtube?: {
-    accessToken: string;
-  };
 }
 
 type Return =
@@ -69,21 +66,7 @@ function useProfile(): Return {
     },
   );
 
-  const {
-    data: youtubeToken,
-    isPending: youtubeTokenIsPending,
-    error: youtubeTokenError,
-  } = useGetOne(
-    'youtube',
-    {
-      id: 'youtubeToken',
-    },
-    {
-      enabled: !!identity,
-    },
-  );
-
-  if (!identity || isPending || twitchTokenIsPending || youtubeTokenIsPending) {
+  if (!identity || isPending || twitchTokenIsPending) {
     return {
       isPending: true,
       error: undefined,
@@ -105,15 +88,6 @@ function useProfile(): Return {
     };
   }
 
-  if (youtubeTokenError) {
-    return {
-      error: youtubeTokenError,
-      status: 'error',
-      profile: undefined,
-      isPending: false,
-    };
-  }
-
   return {
     status: 'success',
     error: undefined,
@@ -129,9 +103,6 @@ function useProfile(): Return {
         accessToken: twitchToken.accessToken,
         broadcasterId: twitchToken.id,
         login: twitchToken.login,
-      },
-      youtube: youtubeToken.valid && {
-        accessToken: youtubeToken.accessToken,
       },
     },
   };

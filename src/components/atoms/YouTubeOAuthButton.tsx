@@ -1,52 +1,67 @@
 import CheckIcon from '@mui/icons-material/Check';
 import Button from '@mui/material/Button';
-import { useDataProvider, useTranslate } from 'react-admin';
+import { useState } from 'react';
+import { useGetOne, useNotify, useTranslate } from 'react-admin';
+import { beginYouTubeAuthorization, type YouTubeConnection } from '@/api';
 
-interface YouTubeOAuthButtonProps {
-  tokens: {
-    accessToken?: string;
-  };
-}
-
-const scopes: string[] = [
-  'https://www.googleapis.com/auth/youtube',
-  'https://www.googleapis.com/auth/youtube.readonly',
-  'https://www.googleapis.com/auth/youtube.upload',
-];
-
-function YouTubeOAuthButton({ tokens }: YouTubeOAuthButtonProps) {
+function YouTubeOAuthButton() {
   const translate = useTranslate();
-  const dataprovider = useDataProvider();
+  const notify = useNotify();
+  const [starting, setStarting] = useState(false);
+  const { data, error, isPending, refetch } = useGetOne<{
+    id: string;
+    connection: YouTubeConnection | null;
+  }>('youtube', { id: 'youtubeConnection' }, { retry: false });
 
   const handleConnect = async () => {
-    const url = await dataprovider.generateAuthorizeUri('youtube', scopes);
-    window.location.href = url;
+    setStarting(true);
+    try {
+      window.location.assign(await beginYouTubeAuthorization());
+    } catch {
+      setStarting(false);
+      notify('gt.profile.youtubeUnavailable', {
+        type: 'error',
+        messageArgs: { _: 'Could not start YouTube authorization. Try again.' },
+      });
+    }
   };
 
-  return (
-    <>
-      {tokens.accessToken && (
-        <Button
-          variant="contained"
-          color="success"
-          title={translate('gt.profile.reauthorizeYouTube', {
-            _: 'Click to Re-authorize YouTube',
-          })}
-          onClick={handleConnect}
-        >
-          <CheckIcon />{' '}
-          {translate('gt.profile.connectedToYouTube', {
-            _: 'Connected to YouTube',
-          })}
-        </Button>
-      )}
+  if (error) {
+    return (
+      <Button color="warning" onClick={() => refetch()}>
+        {translate('gt.profile.youtubeRetry', {
+          _: 'Retry YouTube status check',
+        })}
+      </Button>
+    );
+  }
 
-      {!tokens.accessToken && (
-        <Button color="primary" variant="contained" onClick={handleConnect}>
-          {translate('gt.profile.connectYouTube', { _: 'Connect to YouTube' })}
-        </Button>
-      )}
-    </>
+  const connection = data?.connection;
+  const connected = connection?.status === 'connected';
+  const label = connected
+    ? translate('gt.profile.connectedToYouTube', { _: 'Connected to YouTube' })
+    : connection
+      ? translate('gt.profile.reconnectYouTube', { _: 'Reconnect YouTube' })
+      : translate('gt.profile.connectYouTube', { _: 'Connect to YouTube' });
+
+  return (
+    <Button
+      variant="contained"
+      disabled={isPending || starting}
+      color={connected ? 'success' : connection ? 'warning' : 'primary'}
+      startIcon={connected ? <CheckIcon /> : undefined}
+      title={
+        connected
+          ? translate('gt.profile.reauthorizeYouTube', {
+              _: 'Click to reauthorize YouTube',
+            })
+          : undefined
+      }
+      onClick={handleConnect}
+    >
+      {label}
+      {connection && ` · ${connection.channelTitle}`}
+    </Button>
   );
 }
 

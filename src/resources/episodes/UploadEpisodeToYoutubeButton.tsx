@@ -1,3 +1,4 @@
+import Alert from '@mui/material/Alert';
 import MuiButton from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
@@ -14,19 +15,28 @@ import { Button, useDataProvider, useListContext } from 'react-admin';
 import type { YoutubeUploadTaskPayload } from '@/types';
 
 const UploadEpisodeToYoutubeButton = () => {
+  const [error, setError] = useState<string>();
+  const [submitting, setSubmitting] = useState(false);
   const [open, setOpen] = useState(false);
   const [episodes, setEpisodes] = useState<YoutubeUploadTaskPayload[]>([]);
   const { selectedIds } = useListContext();
   const dataProvider = useDataProvider();
 
   const handleUpload = async () => {
-    await dataProvider.createMany('youtube', {
-      data: episodes.map((episode) => ({
-        id: episode.episode_id,
-      })),
-    });
-
-    setOpen(false);
+    setError(undefined);
+    setSubmitting(true);
+    try {
+      await dataProvider.createMany('youtube', {
+        data: episodes.map((episode) => ({ id: episode.episode_id })),
+      });
+      setOpen(false);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Could not queue the upload.',
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleOpen = async () => {
@@ -49,6 +59,7 @@ const UploadEpisodeToYoutubeButton = () => {
         playlist_position: episode.order_index,
       })),
     );
+    setError(undefined);
     setOpen(true);
   };
   const handleClose = () => {
@@ -66,6 +77,7 @@ const UploadEpisodeToYoutubeButton = () => {
             Are you sure you want to upload the selected episodes to Youtube?
           </DialogContentText>
 
+          {error && <Alert severity="error">{error}</Alert>}
           <Table>
             <TableHead>
               <TableRow>
@@ -85,7 +97,11 @@ const UploadEpisodeToYoutubeButton = () => {
         </DialogContent>
         <DialogActions>
           <MuiButton onClick={handleClose}>Cancel</MuiButton>
-          <MuiButton onClick={handleUpload} color="primary">
+          <MuiButton
+            onClick={handleUpload}
+            disabled={submitting}
+            color="primary"
+          >
             Upload
           </MuiButton>
         </DialogActions>
