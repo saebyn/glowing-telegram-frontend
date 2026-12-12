@@ -153,11 +153,7 @@ const ProfilePage = () => {
               }}
             />
 
-            <YouTubeOAuthButton
-              tokens={{
-                accessToken: profile.youtube?.accessToken,
-              }}
-            />
+            <YouTubeOAuthButton />
           </CardActions>
         </Card>
 

@@ -80,7 +80,7 @@ export async function authenticatedFetch(
 }
 
 export async function fetchAccessToken(
-  provider: 'twitch' | 'youtube',
+  provider: 'twitch',
 ): Promise<
   | { id: string; valid: true; accessToken: string; login: string }
   | { id: string; valid: false }
@@ -106,8 +106,55 @@ export async function fetchAccessToken(
   }
 }
 
+export interface YouTubeConnection {
+  id: string;
+  channelId: string;
+  channelTitle: string;
+  status: 'connected' | 'reauthorization_required' | 'disconnected';
+}
+
+export async function fetchYouTubeConnection(): Promise<YouTubeConnection | null> {
+  const response = await authenticatedFetch(
+    new URL('auth/youtube/connection', API_URL).toString(),
+  );
+  if (!response.ok) throw new Error('Could not check your YouTube connection.');
+  const { connection } = await response.json();
+  if (connection === null) return null;
+  if (
+    !connection ||
+    !['connected', 'reauthorization_required', 'disconnected'].includes(
+      connection.status,
+    ) ||
+    typeof connection.id !== 'string' ||
+    typeof connection.channelId !== 'string' ||
+    typeof connection.channelTitle !== 'string'
+  ) {
+    throw new Error('Invalid YouTube connection response.');
+  }
+  const { id, channelId, channelTitle, status } = connection;
+  return { id, channelId, channelTitle, status };
+}
+
+export async function beginYouTubeAuthorization(): Promise<string> {
+  const response = await authenticatedFetch(
+    new URL('auth/youtube/url', API_URL).toString(),
+    {
+      method: 'POST',
+    },
+  );
+  if (!response.ok) throw new Error('Could not start YouTube authorization.');
+  const { url } = await response.json();
+  if (
+    typeof url !== 'string' ||
+    new URL(url).origin !== 'https://accounts.google.com'
+  ) {
+    throw new Error('Invalid YouTube authorization URL.');
+  }
+  return url;
+}
+
 export async function generateAuthorizeUri(
-  provider: 'twitch' | 'youtube',
+  provider: 'twitch',
   scopes: string[],
 ): Promise<string> {
   const url = new URL(`auth/${provider}/url`, API_URL);
@@ -153,6 +200,21 @@ export async function handleOAuthCallback(
     },
   );
 
+  if (provider === 'youtube') {
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      if (data?.error === 'CHANNEL_MISMATCH') {
+        throw new Error(
+          'Choose the same YouTube channel you originally connected.',
+        );
+      }
+      throw new Error(
+        'YouTube authorization failed. Start again from your profile.',
+      );
+    }
+    return '/profile';
+  }
+
   const data = await res.json();
 
   return data.url;
@@ -173,6 +235,17 @@ export async function uploadEpisodesToYoutube(
     },
   });
 
+  if (res.status === 403) {
+    throw new Error('Reconnect YouTube in your profile before uploading.');
+  }
+  if (res.status === 409) {
+    throw new Error(
+      'Check the selected episodes and your YouTube connection before trying again.',
+    );
+  }
+  if (res.status === 503) {
+    throw new Error('Could not verify YouTube access. Try again later.');
+  }
   if (!res.ok) {
     throw new Error('Failed to upload episode to YouTube');
   }

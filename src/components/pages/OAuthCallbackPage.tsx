@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { handleOAuthCallback } from '@/api';
 
-function TwitchCallbackPage() {
+function OAuthCallbackPage() {
   const searchParams = new URLSearchParams(window.location.search);
   const error = searchParams.get('error');
   const errorDescription = searchParams.get('error_description');
@@ -13,6 +13,7 @@ function TwitchCallbackPage() {
     provider: 'twitch' | 'youtube';
   }>();
 
+  const started = useRef(false);
   const [loading, setLoading] = useState(true);
   const [finalError, setFinalError] = useState<string | null>(null);
 
@@ -22,28 +23,21 @@ function TwitchCallbackPage() {
       return;
     }
 
-    if (!provider) {
-      setFinalError('Missing provider');
+    if ((provider !== 'youtube' && provider !== 'twitch') || !code || !state) {
+      setFinalError('Invalid authorization callback. Please start again.');
       setLoading(false);
       return;
     }
 
-    setLoading(true);
-
-    if (code && state) {
-      console.log('Handling OAuth callback');
-      handleOAuthCallback(provider, code, state)
-        .catch((err) => {
-          setFinalError(err.message);
-          throw err;
-        })
-        .then((url) => {
-          window.location.href = url;
-        })
-        .finally(() => {
-          setLoading(false);
-        });
-    }
+    // Consent codes are single-use, including under React StrictMode.
+    if (started.current) return;
+    started.current = true;
+    handleOAuthCallback(provider, code, state)
+      .then((url) => window.location.replace(url))
+      .catch((err) => {
+        setFinalError(err.message);
+        setLoading(false);
+      });
   }, [code, state, error, provider]);
 
   if (!provider) {
@@ -88,4 +82,4 @@ function TwitchCallbackPage() {
   );
 }
 
-export default TwitchCallbackPage;
+export default OAuthCallbackPage;

@@ -1019,7 +1019,7 @@ export const handlers = [
     return new HttpResponse(null, { status: 204 });
   }),
 
-  // Twitch and YouTube auth token endpoints
+  // Twitch token and YouTube connection endpoints
   http.get('/api/auth/twitch/token', () => {
     return HttpResponse.json({
       broadcaster_id: '12345678',
@@ -1027,9 +1027,14 @@ export const handlers = [
     });
   }),
 
-  http.get('/api/auth/youtube/token', () => {
+  http.get('/api/auth/youtube/connection', () => {
     return HttpResponse.json({
-      access_token: 'mock-youtube-access-token',
+      connection: {
+        id: 'mock-connection',
+        channelId: 'mock-channel',
+        channelTitle: 'Demo channel',
+        status: 'connected',
+      },
     });
   }),
 
